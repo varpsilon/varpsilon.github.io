@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://varpsilon.github.io/sitemap.xml

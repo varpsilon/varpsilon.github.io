@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en" data-font="anthropic-serif" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>your llm doesn’t know when to stop thinking. and confidence is the wrong reason. — mukund</title>
+<meta name="description" content="Pricing Thoughts and Knowing When to Stop">
+<meta name="author" content="mukund">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f5f4ee">
+<link rel="canonical" href="https://varpsilon.github.io/essay/when-to-stop-thinking.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="mukund">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="your llm doesn’t know when to stop thinking. and confidence is the wrong reason. — mukund">
+<meta property="og:description" content="Pricing Thoughts and Knowing When to Stop">
+<meta property="og:url" content="https://varpsilon.github.io/essay/when-to-stop-thinking.html">
+<meta property="og:image" content="https://varpsilon.github.io/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="mukund — notes on machine learning">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@varpsilon">
+<meta name="twitter:title" content="your llm doesn’t know when to stop thinking. and confidence is the wrong reason. — mukund">
+<meta name="twitter:description" content="Pricing Thoughts and Knowing When to Stop">
+<meta name="twitter:image" content="https://varpsilon.github.io/assets/og.png">
+<meta property="article:published_time" content="2026-12-15">
+<meta property="article:author" content="mukund">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="alternate" type="application/rss+xml" title="mukund — writing" href="../feed.xml">
+<link rel="preload" href="../assets/fonts/anthropic-serif-text-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/anthropic-serif-display-semibold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/anthropic-serif-text-regular-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css?v=bb2f9b7632">
+<script>document.documentElement.dataset.js="";</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"your llm doesn’t know when to stop thinking. and confidence is the wrong reason.","description":"Pricing Thoughts and Knowing When to Stop","datePublished":"2026-12-15","dateModified":"2026-12-15","inLanguage":"en","url":"https://varpsilon.github.io/essay/when-to-stop-thinking.html","mainEntityOfPage":{"@type":"WebPage","@id":"https://varpsilon.github.io/essay/when-to-stop-thinking.html"},"image":"https://varpsilon.github.io/assets/og.png","author":{"@id":"https://varpsilon.github.io/#person","@type":"Person","name":"mukund","url":"https://varpsilon.github.io/"},"publisher":{"@id":"https://varpsilon.github.io/#person","@type":"Person","name":"mukund","url":"https://varpsilon.github.io/"},"isPartOf":{"@id":"https://varpsilon.github.io/#website"}}</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<div class="shell" id="top">
+  <header class="site-header">
+    <div class="header-bar">
+      <a class="site-name" href="../index.html">mukund</a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="../work.html">Work</a>
+        <a href="../index.html#writing" aria-current="true">Writing</a>
+        <a href="mailto:varpsilon@gmail.com">Email</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="article-layout">
+
+      <nav class="toc" aria-label="Contents">
+        <p class="toc-title">Contents</p>
+        <ol>
+          <li><a href="#uncertainty-fallacy"><span class="num">1.</span><span class="toc-label">the fallacy</span></a></li>
+          <li><a href="#reframe"><span class="num">2.</span><span class="toc-label">buying evidence</span></a></li>
+          <li><a href="#theorem"><span class="num">3.</span><span class="toc-label">the theorem</span></a></li>
+          <li><a href="#status"><span class="num">4.</span><span class="toc-label">status</span></a></li>
+          <li><a href="#papers"><span class="num">5.</span><span class="toc-label">papers</span></a></li>
+          <li><a href="#opinion"><span class="num">6.</span><span class="toc-label">opinion</span></a></li>
+        </ol>
+      </nav>
+
+      <div class="container">
+        <article aria-labelledby="essay-title">
+          <h1 id="essay-title" class="article-title article-title--long">your llm doesn’t know when to stop thinking. and confidence is the wrong reason.</h1>
+          <p class="article-subtitle">Pricing Thoughts and Knowing When to Stop</p>
+          <p class="article-meta">
+            <time datetime="2026-12-15">15 December 2026</time><span class="dot">&middot;</span><span>12 min read</span>
+          </p>
+
+          <div class="prose">
+            <p class="lede">
+              every reasoning model right now has the same disease: it either stops too early or thinks for 3x longer than it needs to. deepseek-r1 style models burn roughly 3x the tokens they actually need on a big chunk of problems. researchers have a name for it now — overthinking — and there’s a small measurement literature confirming what anyone watching token counters already suspected.
+            </p>
+
+            <div id="the-patch">
+            <p>
+              the field’s answer to this is basically one idea, repeated everywhere with minor
+              variations:
+            </p>
+            <blockquote>
+              <p>
+                “sample answers, watch the distribution settle, stop when it looks confident.”
+              </p>
+            </blockquote>
+            <p>
+              early-stopping self-consistency stops sampling when the last few answers agree.
+              adaptive consistency starts with one sample and adds more until the vote leader is
+              safe. entropy-threshold methods watch token-level logprob entropy and exit when it
+              dips. certaindex/dynasor measures “answer stabilization” across intermediate outputs
+              and early-exits when the answer stops changing. thought-calibration trains tiny
+              probes on hidden states to detect when novel reasoning has plateaued.
+            </p>
+            <p>
+              five papers, one move: track a dispersion statistic, exit when it flattens.
+            </p>
+            <p>
+              and look — it works. these methods cut 25–60% of thinking tokens with basically no
+              accuracy loss on the benchmarks they report. i’m not here to say they’re bad
+              engineering. i’m here to say they’re all built on the same conceptual crack, and the
+              crack is more interesting than the patch.
+            </p></div>
+
+            <h2 id="uncertainty-fallacy">the fallacy</h2>
+            <p>
+              confidence measures how much error you currently have. it says nothing about whether
+              more thinking can remove it. those are different questions, and the difference is the
+              entire control problem.
+            </p>
+            <p>
+              two problems with identical uncertainty, opposite correct actions:
+            </p>
+            <ul>
+              <li>
+                <code>b = (0.5, 0.5)</code> between two arithmetic answers that differ by one carried
+                digit. a single targeted check — recompute that one column — resolves it with
+                near-certainty at trivial cost. here, thinking more is very worth it, and “more of
+                the same sampling” is the worst way to spend the tokens.
+              </li>
+              <li>
+                <code>b = (0.5, 0.5)</code> between two answers that would take a 40-step derivation
+                the model cannot execute. nothing affordable helps. identical dispersion, but
+                thinking more is worth exactly zero.
+              </li>
+            </ul>
+            <p>
+              any function of current uncertainty alone assigns both cases the same “should i think
+              more” answer. that’s the fallacy. and it has a third, nastier face: a distribution
+              can be perfectly stable and wrong — stable because every operation the system knows
+              how to run is blind to the error. plateau detection can’t tell genuine convergence
+              from evidence exhaustion. it just sees flat.
+            </p>
+            <p>
+              so the control signal has to be a function of the pair (belief, available operations),
+              not the belief alone. formal version: what you want to track is not the error you
+              have, but the gap between your current risk and the best risk any affordable sequence
+              of operations could get you to. i call the second quantity the probe-limited
+              attainable risk. stop when current risk ≈ attainable risk — which is generally a much
+              weaker requirement than “be confident.”
+            </p>
+            <p>
+              nobody’s controller estimates this. they all watch the patient’s temperature; none of
+              them ask what medicine is in the cabinet.
+            </p>
+
+            <h2 id="reframe">buying evidence</h2>
+            <p>
+              the classical answer has existed since 1991. russell &amp; wefald’s value of computation:
+              perform an inference iff its expected improvement in action quality minus its cost is
+              positive. decision-theoretically airtight. and for 30 years it sat in a drawer,
+              because applying it needs you to estimate “what will this computation change” for
+              every candidate computation — and in open-ended domains nobody knew how to get those
+              estimates. so the field skipped the math and built vibes: reflexion, self-refine,
+              “review your answer and try again.” the model re-reads its own paragraph and feels
+              like it verified something.
+            </p>
+            <p>
+              here’s the version that makes VOC operational on a frozen LLM, no fine-tuning:
+            </p>
+            <ol>
+              <li>
+                <strong>project the reasoning onto its decision-relevant state.</strong> sample a few
+                chain-of-thought solutions, extract final answers, cluster them semantically (two
+                answers that are the same number in different words are one hypothesis). you get a
+                small posterior over candidate answers — <code>b = (0.55, 0.25, 0.20)</code> — plus a
+                one-line evidence summary per hypothesis. this posterior is the actual control state.
+                not the token stream, not hidden states. a handful of numbers. it’s invariant to
+                paraphrase, inspectable, and it’s the only thing the stopping decision actually
+                depends on.
+              </li>
+              <li>
+                <strong>make the action space explicit.</strong> a probe library: verify the top answer
+                against every stated constraint; instantiate a boundary case where candidate answers
+                make different predictions; recompute one shared intermediate quantity by an
+                independent method; re-derive the whole thing with a deliberately different strategy;
+                ask for a counterexample. each probe has a token cost. note that “switch strategy”
+                is just one probe type here — strategy switching stops being a vibe and becomes a
+                priced action.
+              </li>
+              <li>
+                <strong>learn what probes reveal.</strong> this is the piece nobody has, and the piece
+                that makes VOC tractable: a calibrated model of <code>q(y | h, o)</code> — “if
+                hypothesis h is true, what does probe o return?” you get training data almost for
+                free: run episodes with randomized probe schedules, log every outcome, and label each
+                probe with the finally-verified answer. no per-probe ground truth needed. one
+                supervised fit, done.
+              </li>
+              <li>
+                <strong>price and schedule.</strong> for each probe, compute the expected posterior
+                after each possible outcome (bayes rule), take the expected 0–1 loss, and subtract
+                cost. run the best probe. update the posterior. repeat until no probe has positive
+                net value, then answer.
+              </li>
+            </ol>
+            <p>
+              that’s it. deliberation as sequential purchase of discriminative evidence. the stopping
+              rule stops asking “am i confident?” and asks “does any affordable operation still
+              change which answer i’d give?” — which is the question you actually wanted answered. i
+              call it RED, reducible-error deliberation.
+            </p>
+            <p>
+              the whole controller overhead is under 1% of episode tokens. the LLM is used exactly
+              three ways: sample hypotheses, execute probe prompts, and (optionally) emit logprobs.
+              everything else is arithmetic on a 10-dimensional vector.
+            </p>
+
+            <h2 id="theorem">the theorem</h2>
+            <p>
+              midway through implementing the value function, a unit test failed. i had written a
+              closed-form value for probes; the code disagreed. i checked the code first, then my
+              derivation. the derivation was wrong, the code was right — and the corrected math says
+              something better than my draft did.
+            </p>
+            <p>
+              first, the clean result: for a perfect probe — one that always distinguishes the top
+              two hypotheses — the value equals your entire current risk, <code>min(p, 1−p)</code> in the
+              two-answer case. the bound from the general theory is attained. (my draft had
+              <code>p(1−p)</code>. at p = 0.5 that’s 0.25 vs the correct 0.5. implement the math before
+              you publish the math.)
+            </p>
+            <p>
+              then the one i didn’t expect:
+            </p>
+            <blockquote>
+              <p>
+                if a probe cannot flip your decision in any outcome branch, its value is exactly
+                zero. not small. zero.
+              </p>
+            </blockquote>
+            <p>
+              proof sketch, two lines: if every branch of the bayes update keeps the same argmax,
+              then the expected max-mass equals the current max-mass (linearity where the argmax
+              never changes), so the expected post-probe risk equals the current risk, so the value
+              is zero.
+            </p>
+            <p>
+              the corollary is the fun part. for a symmetric binary probe with reliability
+              <code>s</code>, the value is zero exactly when your current confidence
+              <code>p ≥ s</code>.
+            </p>
+            <p>
+              sit with that: model is 80% confident, probe is 80% reliable → buying that probe
+              wastes compute exactly, even though the probe is genuinely informative about the truth
+              and the model is still 20% uncertain. the branch where the probe “confirms” you gains
+              exactly as much as the branch where it “misleads” you loses. expected progress: nil.
+            </p>
+            <p>
+              a confidence-based controller looks at 20% uncertainty and keeps sampling. the
+              value-based controller asks “can anything flip me?” and exits. this is the sharpest
+              form of the fallacy — at high confidence, uncertainty isn’t just an incomplete signal,
+              it’s an anti-signal: it tells you to keep buying evidence that provably cannot help.
+            </p>
+            <p>
+              all of this is pinned by 17 executable checks in the test suite: non-negativity of
+              probe value over 500 random channels, the martingale property of the updates, the
+              perfect-probe value, the <code>p ≥ s</code> threshold, the XOR counterexample, and the SPRT
+              error rates.
+            </p>
+
+            <div id="breaks">
+            <p>
+              the myopic rule — always buy the best-valued probe now — is not globally optimal, and
+              i can prove it with a two-probe toy: let an auxiliary fair coin Z be flipped once.
+              probe A returns <code>(answer-parity XOR Z)</code>, probe B returns
+              <code>(answer-parity XOR (1−Z))</code>. marginally each probe returns 0/1 with probability
+              ½ regardless of the true answer — individually uninformative, value zero each. jointly
+              they’re a perfect discriminator, because the XOR cancels the coin. a one-step-lookahead
+              controller sees zero value everywhere and stops, forfeiting a guaranteed win. my test
+              suite runs this counterexample against the controller on purpose and watches it fail.
+            </p>
+            <p>
+              the mitigation in practice: when all single-probe values are ~zero but the posterior
+              is bimodal, evaluate the small set of probe pairs before stopping. that patch assumes
+              probes are independent given the hypothesis — exactly the assumption the counterexample
+              violates — so it’s a heuristic bridge, not a guarantee. i’d rather ship the failure mode
+              with its proof than pretend the patch is a theorem.
+            </p>
+            <p>
+              under stronger assumptions, something classical falls out: with i.i.d. probes on a
+              binary answer, the optimal stopping rule is wald’s sequential probability ratio test
+              from 1948. the posterior log-odds is a random walk with i.i.d. increments; stop when
+              it leaves a log-likelihood-ratio boundary; wald–wolfowitz proved that’s optimal among
+              all sequential tests with given error rates. my tests simulate the walk and reproduce
+              the nominal error rate. eighty years of sequential analysis was sitting there, waiting
+              for llms to need it. the irony is that all the 2024–2025 early-exit heuristics
+              reinvented stopping rules with strictly worse optimality properties than what wald
+              knew.
+            </p></div>
+
+            <h2 id="status">status</h2>
+            <p>
+              <strong>what’s real:</strong> the mathematics (17 executable checks, all passing). the
+              control loop (runs end to end; every episode’s decisions are deterministic given the
+              logs, so the whole trajectory replays offline with zero model calls). the baselines
+              (self-consistency, early-stopping SC) implemented on identical cost accounting so any
+              difference is attributable to the control signal alone.
+            </p>
+            <p>
+              <strong>what isn’t:</strong> benchmark numbers. zero. the design makes a specific
+              prediction — accuracy gains concentrated on problems where candidate answers are
+              discriminable by cheap probes, savings concentrated on easy ones, with the gain
+              tracking measured probe discriminability rather than baseline uncertainty. that last
+              clause is the load-bearing one. if the correlation with discriminability doesn’t show
+              up, RED is just early stopping wearing a suit, and the framing deserves to die.
+            </p>
+            <p>
+              phase 1 — the randomized-probe collection that calibrates the outcome model — is
+              grinding through free-tier API rate limits as i write this. roughly a hundred calls
+              per calibration set, most of them spent waiting out 429s. i’ll post numbers when there
+              are numbers, including the ones that hurt.
+            </p>
+
+            <h2 id="papers">papers</h2>
+            <ul>
+              <li>
+                russell &amp; wefald, <em>principles of metareasoning</em> (artificial intelligence, 1991)
+                — the drawer the theory sat in
+              </li>
+              <li>
+                wald &amp; wolfowitz, <em>optimal character of the sequential probability ratio test</em>
+                (annals of mathematical statistics, 1948 — free on project euclid)
+              </li>
+              <li>
+                weitzman, <em>optimal search for the best alternative</em> (econometrica, 1979) —
+                pandora’s problem; the index-rule cousin of probe scheduling
+              </li>
+              <li>
+                snell et al., <em>scaling llm test-time compute optimally can be more effective than
+                scaling model parameters</em> (2024) —
+                <a href="https://arxiv.org/abs/2408.03314" rel="noopener">arxiv.org/abs/2408.03314</a>
+              </li>
+              <li>
+                li et al., <em>escape sky-high cost: early-stopping self-consistency</em> (2024) —
+                <a href="https://arxiv.org/abs/2401.10480" rel="noopener">arxiv.org/abs/2401.10480</a>
+              </li>
+              <li>
+                fu et al., <em>certaindex / dynasor</em> (neurips 2025) —
+                <a href="https://github.com/hao-ai-lab/Dynasor" rel="noopener">github.com/hao-ai-lab/Dynasor</a>
+              </li>
+              <li>
+                de sabbata et al., <em>rational metareasoning for large language models</em> (2024) —
+                <a href="https://arxiv.org/abs/2410.05563" rel="noopener">arxiv.org/abs/2410.05563</a>
+                — closest prior work; they put VOC in the training reward, not in a live controller
+              </li>
+              <li>
+                farquhar et al., <em>detecting hallucinations using semantic entropy</em> (nature, 2024)
+                — the clustering machinery my hypothesis state borrows
+              </li>
+              <li>
+                lightman et al., <em>let’s verify step by step</em> (2023) —
+                <a href="https://arxiv.org/abs/2305.20050" rel="noopener">arxiv.org/abs/2305.20050</a>
+              </li>
+            </ul>
+
+            <h2 id="opinion">opinion</h2>
+            <ul>
+              <li>
+                “reflection” agents are metareasoning without the math. the model re-reads its own
+                paragraph and feels like it verified something.
+              </li>
+              <li>
+                process reward models are local critics. the question was never “is this step good”,
+                it’s “does this step change which answer i’d give”. plausibility and
+                decision-relevance are different functionals and everyone budgeting with PRMs is
+                paying for the wrong one.
+              </li>
+              <li>
+                test-time scaling papers that report one operating point on one benchmark should be
+                rejected on sight. the whole object of study is a cost-accuracy curve; a single point
+                on it is an anecdote.
+              </li>
+              <li>
+                overthinking is not a bug you patch with early exit. it’s the visible symptom of a
+                controller optimizing the wrong functional. patch the functional.
+              </li>
+              <li>
+                and the meta-lesson from this whole exercise: the most useful “research tool” i used
+                was a unit test with a grudge. derivation said one thing, code said another, and the
+                disagreement was the discovery.
+              </li>
+            </ul>
+            <p>
+              <em>next post: the numbers, when they exist. including the ones that hurt.</em>
+            </p>
+          </div>
+
+
+          <footer class="article-end">
+            <span class="article-end-mark" aria-hidden="true">⁂</span>
+            <a class="article-back" href="../index.html#writing">&larr; back to writing</a>
+          </footer>
+
+        </article>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>&copy; <span data-year>2026</span> mukund</span>
+      <a class="top-link" href="#top">Back to top &uarr;</a>
+    </div>
+  </footer>
+</div>
+
+<script src="../assets/js/main.js?v=9fa49c5c34" defer></script>
+</body>
+</html>

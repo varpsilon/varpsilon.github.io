@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>mukund — writing</title>
+    <link>https://varpsilon.github.io/</link>
+    <description>mukund — machine learning, diffusion models, unsupervised learning, neural networks and reasoning language models.</description>
+    <language>en</language>
+    <lastBuildDate>Tue, 15 Dec 2026 00:00:00 GMT</lastBuildDate>
+    <atom:link href="https://varpsilon.github.io/feed.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>your llm doesn’t know when to stop thinking. and confidence is the wrong reason.</title>
+      <link>https://varpsilon.github.io/essay/when-to-stop-thinking.html</link>
+      <guid isPermaLink="true">https://varpsilon.github.io/essay/when-to-stop-thinking.html</guid>
+      <pubDate>Tue, 15 Dec 2026 00:00:00 GMT</pubDate>
+      <description>Pricing Thoughts and Knowing When to Stop</description>
+    </item>
+    <item>
+      <title>a diffusion model that doubts itself</title>
+      <link>https://varpsilon.github.io/essay/diffusion-model-that-doubts-itself.html</link>
+      <guid isPermaLink="true">https://varpsilon.github.io/essay/diffusion-model-that-doubts-itself.html</guid>
+      <pubDate>Thu, 03 Dec 2026 00:00:00 GMT</pubDate>
+      <description>Training a Diffusion Model to Doubt Itself</description>
+    </item>
+    <item>
+      <title>tiny tale: 57M params and an 864-layer bug</title>
+      <link>https://varpsilon.github.io/essay/tiny-tale.html</link>
+      <guid isPermaLink="true">https://varpsilon.github.io/essay/tiny-tale.html</guid>
+      <pubDate>Mon, 03 Aug 2026 00:00:00 GMT</pubDate>
+      <description>Building and Dissecting a Tiny GPT</description>
+    </item>
+  </channel>
+</rss>

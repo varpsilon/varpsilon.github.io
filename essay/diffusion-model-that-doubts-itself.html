@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en" data-font="anthropic-serif" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>a diffusion model that doubts itself — mukund</title>
+<meta name="description" content="Training a Diffusion Model to Doubt Itself">
+<meta name="author" content="mukund">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f5f4ee">
+<link rel="canonical" href="https://varpsilon.github.io/essay/diffusion-model-that-doubts-itself.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="mukund">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="a diffusion model that doubts itself — mukund">
+<meta property="og:description" content="Training a Diffusion Model to Doubt Itself">
+<meta property="og:url" content="https://varpsilon.github.io/essay/diffusion-model-that-doubts-itself.html">
+<meta property="og:image" content="https://varpsilon.github.io/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="mukund — notes on machine learning">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@varpsilon">
+<meta name="twitter:title" content="a diffusion model that doubts itself — mukund">
+<meta name="twitter:description" content="Training a Diffusion Model to Doubt Itself">
+<meta name="twitter:image" content="https://varpsilon.github.io/assets/og.png">
+<meta property="article:published_time" content="2026-12-03">
+<meta property="article:author" content="mukund">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="alternate" type="application/rss+xml" title="mukund — writing" href="../feed.xml">
+<link rel="preload" href="../assets/fonts/anthropic-serif-text-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/anthropic-serif-display-semibold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/anthropic-serif-text-regular-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css?v=bb2f9b7632">
+<script>document.documentElement.dataset.js="";</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"a diffusion model that doubts itself","description":"Training a Diffusion Model to Doubt Itself","datePublished":"2026-12-03","dateModified":"2026-12-03","inLanguage":"en","url":"https://varpsilon.github.io/essay/diffusion-model-that-doubts-itself.html","mainEntityOfPage":{"@type":"WebPage","@id":"https://varpsilon.github.io/essay/diffusion-model-that-doubts-itself.html"},"image":"https://varpsilon.github.io/assets/og.png","author":{"@id":"https://varpsilon.github.io/#person","@type":"Person","name":"mukund","url":"https://varpsilon.github.io/"},"publisher":{"@id":"https://varpsilon.github.io/#person","@type":"Person","name":"mukund","url":"https://varpsilon.github.io/"},"isPartOf":{"@id":"https://varpsilon.github.io/#website"}}</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<div class="shell" id="top">
+  <header class="site-header">
+    <div class="header-bar">
+      <a class="site-name" href="../index.html">mukund</a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="../work.html">Work</a>
+        <a href="../index.html#writing" aria-current="true">Writing</a>
+        <a href="mailto:varpsilon@gmail.com">Email</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="article-layout">
+
+      <nav class="toc" aria-label="Contents">
+        <p class="toc-title">Contents</p>
+        <ol>
+          <li><a href="#forward-process"><span class="num">1.</span><span class="toc-label">forward process</span></a></li>
+          <li><a href="#architecture"><span class="num">2.</span><span class="toc-label">architecture</span></a></li>
+          <li><a href="#attention-late"><span class="num">3.</span><span class="toc-label">attention</span></a></li>
+          <li><a href="#conditioning"><span class="num">4.</span><span class="toc-label">conditioning</span></a></li>
+          <li><a href="#resblocks"><span class="num">5.</span><span class="toc-label">resblocks</span></a></li>
+          <li><a href="#loss"><span class="num">6.</span><span class="toc-label">the loss</span></a></li>
+          <li><a href="#training-loop"><span class="num">7.</span><span class="toc-label">training loop</span></a></li>
+          <li><a href="#sampling"><span class="num">8.</span><span class="toc-label">sampling</span></a></li>
+          <li><a href="#the-angle"><span class="num">9.</span><span class="toc-label">the angle</span></a></li>
+          <li><a href="#what-broke"><span class="num">10.</span><span class="toc-label">what broke</span></a></li>
+          <li><a href="#latents"><span class="num">11.</span><span class="toc-label">latents</span></a></li>
+          <li><a href="#worth-it"><span class="num">12.</span><span class="toc-label">worth it</span></a></li>
+        </ol>
+      </nav>
+
+      <div class="container">
+        <article aria-labelledby="essay-title">
+          <h1 id="essay-title" class="article-title">a diffusion model that doubts itself</h1>
+          <p class="article-subtitle">Training a Diffusion Model to Doubt Itself</p>
+          <p class="article-meta">
+            <time datetime="2026-12-03">3 December 2026</time><span class="dot">&middot;</span><span>16 min read</span>
+          </p>
+
+          <div class="prose">
+            <p class="lede">
+              most people learn diffusion models by importing diffusers and swapping schedulers until the loss goes down. i did the opposite. i wrote one from scratch: U-Net, attention, noise schedule, forward process, sampler, trainer, EMA, mixed precision, the whole thing. about 1,700 lines of pytorch, no inference framework hiding the maths.
+            </p>
+
+            <div id="the-extra-heads">
+            <p>
+              the original plan was simple. build a small DDPM, train it on 256x256 images,
+              generate cats or buses or whatever, post a grid, move on.
+            </p>
+            <p>
+              then i added two extra prediction heads: one for variance, one for confidence.
+            </p>
+            <p>
+              the model doesn’t just predict the noise anymore. it also outputs a scalar per pixel
+              that says how sure it is about its own noise prediction, and another scalar for the
+              learned variance of the reverse step.
+            </p>
+            <p>
+              the confidence head is the weird one. the target is literally
+              <code>exp(-per_pixel_mse)</code>. if the model is wrong, confidence is pushed toward 0.
+              if it’s right, toward 1. no human labels, no extra model, no reward model. just the
+              model’s own residual as a label. the model learns to predict its own error before it
+              makes it.
+            </p>
+            <p>
+              i thought this would be the story. “a diffusion model that knows when it’s wrong.”
+            </p>
+            <p>
+              it is the story, but not the way i expected.
+            </p></div>
+
+            <h2 id="forward-process">forward process</h2>
+            <p>
+              diffusion is usually explained with a lot of sigma notation. the code is simpler than
+              the notation.
+            </p>
+            <p>
+              training picks a random timestep <code>t</code> in <code>[0, 1000)</code> for every image
+              in the batch, samples Gaussian noise <code>eps</code>, and corrupts the clean image
+              <code>x0</code>:
+            </p>
+            <figure class="code-block"><pre><code class="language-python">x_t = sqrt(alpha_bar_t) * x0 + sqrt(1 - alpha_bar_t) * eps</code></pre></figure>
+            <p>
+              that’s <code>q_sample</code> in <code>src/schedule.py</code>. one line of broadcasting.
+              everything else is precomputing the coefficients.
+            </p>
+            <p>
+              the schedule decides <code>alpha_bar_t</code>. i implemented two:
+            </p>
+            <ul>
+              <li>
+                linear: <code>beta</code> goes from <code>1e-4</code> to <code>0.02</code> in a straight
+                line. the original DDPM schedule.
+              </li>
+              <li>cosine: from improved DDPM.</li>
+            </ul>
+            <figure class="code-block"><pre><code class="language-python">steps = torch.arange(0, timesteps + 1)
+f = torch.cos((steps / timesteps + s) / (1 + s) * math.pi / 2) ** 2
+alphas_cumprod = f / f[0]
+betas = 1 - alphas_cumprod[1:] / alphas_cumprod[:-1]</code></pre></figure>
+            <p>
+              the <code>s=0.008</code> offset is a small clamp so beta doesn’t explode near
+              <code>t=0</code>. without it, the cosine schedule produces tiny or zero betas at the
+              start and training gets numerically ugly.
+            </p>
+            <p>
+              why cosine? linear destroys signal too fast at the end and keeps it too long at the
+              start. on 64x64 that mostly looks like “one is fine”. on 256x256 it’s the
+              difference between learning fine texture at low noise levels and never getting any
+              gradient there. <code>configs/train.yaml</code> uses <code>noise_type: cosine</code>,
+              1000 timesteps.
+            </p>
+            <p>
+              from <code>alpha_bar</code> i precompute everything the reverse process needs:
+            </p>
+            <ul>
+              <li>
+                <code>sqrt_alphas_cumprod</code>, <code>sqrt_one_minus_alphas_cumprod</code> for the
+                forward pass
+              </li>
+              <li>posterior variance, clipped and logged</li>
+              <li>the two posterior mean coefficients for <code>q(x_{t-1} | x_t, x0)</code></li>
+              <li>a helper to invert the forward pass: <code>predict_start_from_noise</code></li>
+            </ul>
+            <p>that last one is the load-bearing function:</p>
+            <figure class="code-block"><pre><code class="language-python">x0_hat = (x_t - sqrt(1 - alpha_bar_t) * eps_hat) / sqrt(alpha_bar_t)</code></pre></figure>
+            <p>
+              every sampler and every interpolation trick just calls this with a predicted
+              <code>eps</code>.
+            </p>
+            <p>
+              worth noting: i also wrote <code>q_posterior</code>, which returns the mean and variance
+              of the posterior given <code>x0</code> and <code>x_t</code>. the DDPM sampler uses it
+              directly, the DDIM sampler skips it and goes down the deterministic path.
+            </p>
+
+            <h2 id="architecture">architecture</h2>
+            <p>
+              the whole thing is a hybrid denoiser. a U-Net that predicts three things in one
+              forward pass:
+            </p>
+            <ul>
+              <li>noise: standard epsilon prediction, 3 channels</li>
+              <li>log_variance: learned variance of the reverse distribution, 1 channel</li>
+              <li>confidence: reliability score for the noise prediction, 1 channel</li>
+            </ul>
+            <p>the shape from <code>configs/train.yaml</code>:</p>
+            <figure class="code-block"><pre><code class="language-yaml">input: 3 x 256 x 256
+hidden_dim: 96
+channels: 96 -&gt; 192 -&gt; 384 -&gt; 768
+blocks per encoder level: 2 resblocks
+bottleneck: resblock with self-attention
+downsample: strided conv (stride 2)
+upsample: nearest + conv
+attention: only from level 3, i.e. 32x32 blocks and mid
+time embedding: 384-dim sinusoidal, mlp to each block
+class conditioning: 10 imagenette classes + 1 null token
+params: ~59.1M</code></pre></figure>
+            <p>a few decisions worth explaining.</p>
+
+            <h2 id="attention-late">attention</h2>
+            <p>
+              attention at every resolution on 256x256 is expensive and mostly useless. i set
+              <code>attention_from: 3</code>, which means level 3 is the first with attention. since
+              the input is 256x256 and each downsample halves, level 3 is 32x32. attention is
+              applied in the two encoder resblocks at level 3, and in the mid block at the same
+              32x32 resolution. the decoder path doesn’t get attention because its indices 0..2 are
+              all below the threshold.
+            </p>
+            <p>
+              is that ideal? probably not. attention in the decoder could help. but it’s a deliberate
+              tradeoff: 1024 tokens at 32x32 is already a 1024x1024 attention matrix per head.
+              putting that at 128x128 (16k tokens) would be 268M attention entries per head per
+              sample. not happening on a free T4.
+            </p>
+
+            <div id="relative-position-bias">
+            <p>
+              attention uses learned relative position bias. every attention layer owns a table of
+              shape <code>(2 * max_distance - 1, heads)</code>. for a flat sequence of n tokens, the
+              index is <code>pos_i - pos_j</code>, clamped, shifted, looked up, then added to the
+              attention logits before softmax.
+            </p>
+            <figure class="code-block"><pre><code class="language-python">idx = torch.arange(sequence_length)
+idx = idx[:, None] - idx[None, :]
+idx = idx.clamp(-max_distance + 1, max_distance - 1)
+idx = idx + max_distance - 1
+bias = self.relative_position_bias_table[idx]</code></pre></figure>
+            <p>
+              for images this is a crude 1D approximation of 2D spatial distance: the model flattens
+              <code>(h, w)</code> into a sequence and uses raw index distance. token 0 and token 32
+              are one row apart in the image but 32 apart in the sequence. so it’s a fuzzy signal
+              at best.
+            </p>
+            <p>
+              also, <code>max_distance=512</code> with a 1024-token sequence means any distance beyond
+              511 gets clamped to the same bucket. half the pairs share bias entries. i’d call this
+              “more swan-song than SOTA”. if i restarted i’d test 2D relative bias or a rotary
+              variant against it.
+            </p></div>
+
+            <h2 id="conditioning">conditioning</h2>
+            <p>
+              time embedding: sinusoids -&gt; 3-layer SiLU MLP -&gt; 384 dims. no fancy scale-shift FiLM,
+              just a learned vector that gets added into each residual block.
+            </p>
+            <p>
+              class conditioning: an <code>nn.Embedding(num_classes + 1, time_emb_dim)</code>. the
+              extra index is a null token. label embedding is added to the time embedding and then
+              injected everywhere the time embedding goes.
+            </p>
+            <figure class="code-block"><pre><code class="language-python">t_emb = self.time_emb(t)
+if self.label_emb is not None and y is not None:
+    t_emb = t_emb + self.label_emb(y)</code></pre></figure>
+            <p>
+              simple. the only requirement is that the null token is trainable and used during
+              training, otherwise CFG has nothing to interpolate toward.
+            </p>
+
+            <div id="cfg">
+            <p>labels get dropped to the null token with probability 0.1 during training:</p>
+            <figure class="code-block"><pre><code class="language-python">mask = torch.rand_like(labels.float()) &lt; 0.1
+labels = torch.where(mask, torch.full_like(labels, num_classes), labels)</code></pre></figure>
+            <p>
+              so one model learns both conditional and unconditional denoising. that’s the entire
+              trick behind classifier-free guidance: no second model, no explicit classifier. at
+              sampling time:
+            </p>
+            <figure class="code-block"><pre><code class="language-python">pred = pred_uncond + guidance_scale * (pred_cond - pred_uncond)</code></pre></figure>
+            <p>
+              in this repo that means two forward passes per step through the same model with
+              different labels. twice the compute, no extra weights. guidance scale is 3.0 in the
+              config.
+            </p></div>
+
+            <h2 id="resblocks">resblocks</h2>
+            <p>
+              each resblock is: GroupNorm -&gt; SiLU -&gt; conv3x3 -&gt; add time embedding -&gt; GroupNorm -&gt;
+              SiLU -&gt; dropout -&gt; conv3x3 -&gt; residual. <code>norm_groups: 16</code>.
+              <code>dropout: 0.1</code>. the time projection is just
+              <code>SiLU -&gt; Linear(time_emb_dim, dim_out)</code>.
+            </p>
+            <p>
+              one honest bug/loose end: <code>stochastic_depth: 0.2</code> exists in the config and
+              gets passed into <code>HybridDenoiser.__init__</code>, but it’s never actually used in
+              the resblocks. it’s a stored attribute. classic from-scratch residue: the config shape
+              exists before the implementation does.
+            </p>
+            <p>
+              there is also a custom LayerNorm applied at the end of the U-Net before the three
+              output heads. it does channel-wise normalization over spatial dims, then scales and
+              shifts per channel. standard stuff, only interesting because i wrote it by hand
+              instead of <code>nn.LayerNorm</code>.
+            </p>
+            <p>the three heads are 1x1 convolutions:</p>
+            <figure class="code-block"><pre><code class="language-python">self.to_noise = nn.Conv2d(hidden_dim, in_channels, 1)
+self.to_variance = nn.Conv2d(hidden_dim, 1, 1)
+self.to_confidence = nn.Conv2d(hidden_dim, 1, 1)</code></pre></figure>
+            <p>
+              <code>hidden_dim</code> here is the base dim (96), not 768. that looks wrong until you
+              remember <code>self.norm</code> normalizes the last decoder output, which is at level 0
+              with 96 channels. so all heads read from 96 channels at full resolution 256x256.
+              that’s why you get per-pixel variance and confidence maps instead of one scalar per
+              image.
+            </p>
+
+            <h2 id="loss">the loss</h2>
+            <p>noise MSE is the backbone:</p>
+            <figure class="code-block"><pre><code class="language-python">mse = F.mse_loss(pred_noise, noise)
+total = mse</code></pre></figure>
+            <p>variance supervision matches the log posterior variance of <code>q(x_{t-1} | x_t, x0)</code>:</p>
+            <figure class="code-block"><pre><code class="language-python">target = posterior_log_variance_clipped[t]
+var_loss = F.mse_loss(pred_variance, target.expand_as(pred_variance))
+total = total + 0.1 * var_loss</code></pre></figure>
+            <p>
+              is this the “right” way to learn variance? no. the proper variational objective
+              lower-bounds the log-likelihood and blends a learned-variance term with the MSE. this
+              repo just regresses log variance directly toward the posterior target. it’s a
+              supervised auxiliary task, not a proper VLB.
+            </p>
+            <p>
+              it still works as a signal: the variance head learns which timesteps are noisy and
+              where the reverse distribution is wide. the sampler barely uses it though. more on
+              that later.
+            </p>
+            <p>confidence is the interesting one:</p>
+            <figure class="code-block"><pre><code class="language-python">per_pixel_err = ((pred_noise - noise) ** 2).mean(dim=1, keepdim=True)
+target = torch.exp(-per_pixel_err.detach())
+conf_loss = F.mse_loss(pred_confidence, target.expand_as(pred_confidence))
+total = total + 0.1 * conf_loss</code></pre></figure>
+            <p>a few things happening here:</p>
+            <ol>
+              <li>
+                <code>mean(dim=1, keepdim=True)</code> collapses the 3 RGB channels into one
+                per-pixel error. so confidence is a single channel, one number per pixel.
+              </li>
+              <li>
+                <code>exp(-err)</code> maps error 0 to confidence 1 and large error to confidence 0.
+                bounded, smooth, no extra hyperparameters.
+              </li>
+              <li>
+                <code>.detach()</code> is doing all the work. if you forget it, gradients from the
+                confidence loss leak into the noise prediction and the model has a direct incentive
+                to make its noise prediction look easy to predict instead of correct. with detach,
+                confidence is a pure readout of a moving target.
+              </li>
+            </ol>
+            <p>
+              that third point is the subtle footgun. it’s two characters of code that decide
+              whether the confidence head is honest or cheating. easy to miss if you’re copying an
+              architecture diagram instead of writing the loss yourself.
+            </p>
+
+            <h2 id="training-loop">training loop</h2>
+            <p>optimizer: AdamW, lr 1e-4, betas (0.9, 0.999), weight decay 0.01, eps 1e-8.</p>
+            <p>lr schedule: cosine decay to 1% of the initial lr over 50k steps.</p>
+            <p>
+              gradient clipping: 1.0, applied after unscaling the AMP gradients. if you clip before
+              unscaling, the clip threshold is in scaled units and effectively does nothing. easy to
+              get wrong with <code>GradScaler</code>.
+            </p>
+            <p>
+              mixed precision: autocast around forward and loss, GradScaler for backward and step.
+              disabled on CPU.
+            </p>
+            <p>
+              EMA: decay 0.999 over all trainable params. checkpoints store both raw weights and EMA
+              shadow. <code>load_checkpoint</code> prefers EMA if present.
+              <code>trainer.sample</code> swaps EMA weights in before sampling and restores the
+              training weights after. that’s a nice detail: without the restore, the next training
+              step silently continues from EMA weights and the loss curve gets weird.
+            </p>
+            <p>
+              the training loop is step-based, not epoch-based. it wraps the loader in a
+              <code>while self.step &lt; num_steps</code> so a 50k-step run doesn’t care how long an
+              epoch is.
+            </p>
+            <p>
+              batch size 4. not a typo. 256x256 with a 59M U-Net on a T4 is memory hungry. i’d
+              much rather have 16 or 32 but the point of the repo is “runs on free hardware”, so
+              batch 4 + gradient accumulation-shaped dreams.
+            </p>
+            <p>
+              data: Imagenette, 10 classes, about 13k images. folders = classes, sorted
+              lexicographically:
+            </p>
+            <figure class="code-block"><pre><code class="language-yaml">0 cassette_player, 1 chain_saw, 2 church, 3 english_springer, 4 french_horn,
+5 garbage_truck, 6 gas_pump, 7 golf_ball, 8 parachute, 9 tench</code></pre></figure>
+            <p>augmentation is a real pipeline, not just a flip:</p>
+            <ul>
+              <li>resize to image size, bicubic, center crop, normalize to [-1, 1]</li>
+              <li>random horizontal flip (p=0.5)</li>
+              <li>random vertical flip (p=0.5)</li>
+              <li>random 90-degree rotations (p=0.5)</li>
+              <li>mild color jitter, multiply by uniform [0.9, 1.1] (p=0.3)</li>
+              <li>gaussian noise sigma 0.05 (p=0.3)</li>
+              <li>cutout, random rectangle zeroed (p=0.3)</li>
+            </ul>
+            <p>
+              harsh? a bit. vertical flips and 90-degree rotations are questionable for natural
+              images. but for “does it learn anything at 13k images” it’s fine.
+            </p>
+            <p>
+              class imbalance is handled with a <code>WeightedRandomSampler</code> using inverse class
+              frequency. with a 10-class benchmark that’s mostly redundant, but it’s the right
+              default.
+            </p>
+            <p>
+              logging: tensors and scalars go to tensorboard via <code>SummaryWriter</code> into
+              <code>checkpoints/logs/session_&lt;timestamp&gt;</code>, and wandb if
+              <code>WANDB_API_KEY</code> is around. <code>scripts/plot_metrics.py</code> parses either
+              csv or tensorboard events and plots noise mse, lr, and optional FID/grad norm if you
+              ever log them. i logged mse, variance, confidence, total.
+            </p>
+            <p>
+              checkpointing: keeps <code>latest.pt</code>, <code>final.pt</code>, and the last 5
+              <code>step_*.pt</code> files. deletion is sorted by step number parsed out of the
+              filename.
+            </p>
+
+            <h2 id="sampling">sampling</h2>
+            <p>the sampler is exposed, not hidden. two modes:</p>
+            <p>DDIM with eta=0.0 and 100 steps. deterministic, fast, smooth. at each step:</p>
+            <figure class="code-block"><pre><code class="language-python">x0 = predict_start_from_noise(x_t, t, pred_noise).clamp(-1, 1)
+# eta=0 so sigma=0
+x_prev = sqrt(alpha_prev) * x0 + sqrt(1 - alpha_prev) * pred_noise</code></pre></figure>
+            <p>
+              the eta knob gives you a continuous dial between deterministic (0) and stochastic (1)
+              sampling without switching classes or imports. <code>eta &gt; 0</code> adds
+              <code>sigma * randn_like(x)</code> after the deterministic step.
+            </p>
+            <p>
+              DDPM ancestral sampling via <code>q_posterior</code>: compute the posterior mean and
+              variance given <code>x0_hat</code>, add noise scaled by the posterior std, skip noise at
+              the last step.
+            </p>
+            <p>
+              the step grid is <code>torch.linspace(T-1, 0, num_steps).round().long()</code>
+              deduplicated with <code>unique_consecutive</code>. so 100 steps out of 1000 means every
+              10th timestep, not a special schedule.
+            </p>
+            <p>
+              a tiny detail that matters for image quality: <code>x0</code> is clamped to [-1, 1]
+              inside every step before computing the next <code>x_t</code>. without clamping, early
+              steps can push x0 to ±3 or ±5 and the next step’s noise estimate goes wild. with
+              clamping, the reverse process stays roughly on the data manifold. it’s a small trick,
+              but without it early DDIM samples look like sandpaper.
+            </p>
+            <p>
+              at 256x256, 100 steps takes a few minutes for a small batch on the hardware i was
+              using. per step it was 2-4 seconds. that number matters: it’s the difference between
+              “i can iterate tonight” and “i’ll check it tomorrow.” free-tier GPU diffusion from
+              scratch is mostly an exercise in being patient.
+            </p>
+            <p>
+              class-conditioned sampling uses CFG with scale 3.0 and a null token. 0.0 is
+              unconditional, 1.0 is conditional without guidance, 3.0 is the config default. values
+              above 5 usually give the oversaturated, over-typed look that everyone recognizes.
+            </p>
+
+            <h2 id="the-angle">the angle</h2>
+            <p>here’s the part i keep thinking about.</p>
+            <p>
+              the confidence head works. the loss goes down. the model genuinely learns to output
+              low confidence where its noise predictions are wrong.
+            </p>
+            <p>and then the sampler ignores it.</p>
+            <p>
+              nothing in <code>src/sampler.py</code> reads <code>out["confidence"]</code>. nothing
+              reads <code>out["variance"]</code> either, except the DDPM branch indirectly through the
+              posterior variance, and even that uses the scheduler’s posterior variance, not the
+              model’s predicted variance. the class is named <code>HybridDenoiser</code> and the
+              sampler function is named <code>sample_with_confidence</code>, and confidence never
+              enters the reverse process.
+            </p>
+            <p>
+              i never wired it in. confidence isn’t used as a per-pixel learning rate, a mask, a
+              step-size modifier, or a way to reject bad regions. it’s computed, trained, logged,
+              and thrown away at generation time.
+            </p>
+            <p>
+              that’s the most honest thing about building from scratch: you see all the joints a
+              framework hides. in a black-box training run you’d rarely notice an auxiliary head
+              that’s trained but never consumed. in a codebase you wrote yourself, it sits there
+              staring at you.
+            </p>
+            <p>and it changed how i think about “capability” in generative models.</p>
+            <p>
+              a model that can say “pixel (x,y) is risky” is not the same as a model that acts on
+              that risk. most of the “uncertainty-aware” claims in the literature live in exactly
+              this gap: the model has the information, but the decision path doesn’t use it. adding
+              a head is easy, three lines. closing the loop between what the model knows and what
+              the sampler does is the actual research.
+            </p>
+            <p>some concrete things you could do with that per-pixel confidence map:</p>
+            <ul>
+              <li>
+                step-size modulation: spend more denoising steps where confidence is low, fewer
+                where it’s high. adaptive schedules already exist in research, but they usually use
+                a global score, not a spatial map.
+              </li>
+              <li>
+                region-wise stochasticity: add more DDIM noise where confidence is low, none where
+                it’s high. keep sharp regions sharp, let uncertain regions explore.
+              </li>
+              <li>
+                masked loss or masked training: if the model can predict its own error, weight the
+                loss down on low-confidence pixels so one weird texture doesn’t dominate the
+                gradient.
+              </li>
+              <li>
+                early rejection / re-noising: sample, look at confidence, re-noise low-confidence
+                patches with a few steps of noise and denoise again. a cheap refinement loop without
+                a second network.
+              </li>
+              <li>
+                selective ensembling: run a second cheap pass only on the low-confidence pixels.
+                full ensemble everywhere is expensive; confidence makes it sparse.
+              </li>
+            </ul>
+            <p>
+              none of that is in the repo right now. the model is already trained, and the pivot is
+              mostly a sampler change. that’s why the next step is obvious.
+            </p>
+
+            <h2 id="what-broke">what broke</h2>
+            <p>
+              writing it from scratch exposes the difference between “i understand the equations”
+              and “i understand the system.” short list of things that bit me:
+            </p>
+            <ol>
+              <li>
+                <strong>the detach() bug potential.</strong> already covered. confidence supervision
+                without stopping gradients makes the noise head optimize for a moving target it can
+                game. even with detach, confidence is a function of the current model’s error, not a
+                ground truth. early in training confidence targets are wildly noisy. it works but
+                it’s not stationary.
+              </li>
+              <li>
+                <strong>variance is regressed, not variational.</strong> predicting
+                <code>log_variance</code> as an auxiliary MSE is not the same as the variational
+                lower bound. the learned variance is plausible but not calibrated the way a proper
+                VLB would make it. for DDIM it doesn’t matter because variance isn’t used. for DDPM
+                it should probably matter more than it does.
+              </li>
+              <li>
+                <strong>relative position bias is 1D and clamped.</strong> fine at 32x32, weird
+                beyond. i’d at least test 2D bias or RoPE.
+              </li>
+              <li>
+                <strong>attention is only in the encoder bottleneck.</strong> a decoder attention
+                block might help composition, especially with CFG. didn’t test it.
+              </li>
+              <li>
+                <strong>batch size 4 means noisy gradients.</strong> loss curves are jumpy. EMA hides
+                a lot of it. gradient accumulation would probably be the first cheap fix.
+              </li>
+              <li>
+                <strong>stochastic_depth is a config lie.</strong> it exists, gets passed down, and
+                does nothing. not a bug in the final samples, just dead surface area.
+              </li>
+              <li>
+                <strong>no FID.</strong> the repo tracks mse, variance, confidence, and file-size
+                heuristics from the diagnostic script (<code>analyze_images.py</code>), not real
+                generative metrics. FID with a small Inception net is possible, but on a toy model it
+                mostly tells you what you already know. still, “i never measured FID” is the kind
+                of thing a portfolio project should say out loud.
+              </li>
+            </ol>
+
+            <h2 id="latents">latents</h2>
+            <p>
+              one of the nicer extras. <code>scripts/analyze_latents.py</code> does deterministic
+              interpolation between two real images:
+            </p>
+            <ol>
+              <li>
+                encode each image to a noisy latent at t=500: <code>x_t = q_sample(img, t, noise)</code>
+                with a fixed seed
+              </li>
+              <li>linearly interpolate between the two latents in 8 steps</li>
+              <li>decode each interpolated latent back to an image with deterministic DDIM from t=500 to 0</li>
+            </ol>
+            <p>
+              there’s also a latent analogy helper (<code>a2 - a1 + b1</code>) borrowed from the
+              latent-space arithmetic meme. it doesn’t work as cleanly as GAN latent walks, because
+              diffusion latents at t=500 are still close to noisy versions of the image, not a
+              semantic code. but the interpolation grids are fun: you see one structure melt into
+              another and pass through plausible hybrids in the middle.
+            </p>
+            <p>
+              the key detail is seed control. encode uses a CPU generator seeded per image so the
+              same image always maps to the same latent. without that, interpolating between two
+              images with random noise per call gives flicker and the grid looks broken.
+            </p>
+
+            <h2 id="worth-it">worth it</h2>
+            <p>yes, and not because of the images.</p>
+            <p>
+              the images are what the README says they are: diverse samples of trained classes, not
+              photo-real, not promptable, not FLUX. a 59M model trained from scratch on 13k images
+              is a research toy. anyone claiming otherwise is lying or selling something. a bus
+              looks like a bus-ish blob at 256x256, an english springer looks like a dog, and
+              guidance 3.0 gets you there. that’s the honest ceiling for this setup.
+            </p>
+            <p>but the toy is the point. in 1,700 lines i had to get every piece right:</p>
+            <ul>
+              <li>the forward process and the closed-form posterior</li>
+              <li>why cosine beats linear</li>
+              <li>why attention belongs at low resolution</li>
+              <li>why label dropout is the price of classifier-free guidance</li>
+              <li>why detach() decides whether your confidence head is honest or cheating</li>
+              <li>how EMA quietly saves bad checkpoints</li>
+              <li>why you clip after unscaling AMP gradients</li>
+              <li>why x0 clamping keeps DDIM from turning into sandpaper</li>
+              <li>why batch size 4 makes the loss noisy and the loop slow</li>
+            </ul>
+            <p>
+              and the bigger takeaway: diffusion is not magic. it’s a denoiser, a Markov chain, a
+              couple of closed-form coefficients, and a lot of careful bookkeeping. once you’ve
+              written <code>q_sample</code> and <code>predict_start_from_noise</code> yourself, the
+              whole field gets about 40% less intimidating.
+            </p>
+            <p>
+              the repo also has a full pytest suite for the pieces that used to be scary: schedule
+              math, denoiser shapes, class-conditional forward, an end-to-end synthetic training +
+              sampling smoke test. the tests are boring, which is the point. the math stops being
+              mysterious once it’s asserted.
+            </p>
+            <p>
+              will i come back to this repo? yeah. the confidence head is already trained. all it
+              needs is a sampling loop that finally listens to it.
+            </p>
+            <p>maybe that’s a follow-up post.</p>
+
+            <div id="code">
+            <p>
+              code: <a href="https://github.com/varpsilon/diffuser" rel="noopener">github.com/varpsilon/diffuser</a>
+            </p>
+            <p>
+              papers that shaped the build: <a href="https://arxiv.org/abs/2006.11239" rel="noopener">DDPM</a>,
+              <a href="https://arxiv.org/abs/2102.09672" rel="noopener">improved DDPM</a>,
+              <a href="https://arxiv.org/abs/2207.12598" rel="noopener">classifier-free guidance</a>.
+            </p></div>
+          </div>
+
+
+          <footer class="article-end">
+            <span class="article-end-mark" aria-hidden="true">⁂</span>
+            <a class="article-back" href="../index.html#writing">&larr; back to writing</a>
+          </footer>
+
+        </article>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>&copy; <span data-year>2026</span> mukund</span>
+      <a class="top-link" href="#top">Back to top &uarr;</a>
+    </div>
+  </footer>
+</div>
+
+<script src="../assets/js/main.js?v=9fa49c5c34" defer></script>
+</body>
+</html>

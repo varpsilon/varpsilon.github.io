@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en" data-font="anthropic-serif" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tiny tale: 57M params and an 864-layer bug — mukund</title>
+<meta name="description" content="Building and Dissecting a Tiny GPT">
+<meta name="author" content="mukund">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f5f4ee">
+<link rel="canonical" href="https://varpsilon.github.io/essay/tiny-tale.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="mukund">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="tiny tale: 57M params and an 864-layer bug — mukund">
+<meta property="og:description" content="Building and Dissecting a Tiny GPT">
+<meta property="og:url" content="https://varpsilon.github.io/essay/tiny-tale.html">
+<meta property="og:image" content="https://varpsilon.github.io/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="mukund — notes on machine learning">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@varpsilon">
+<meta name="twitter:title" content="tiny tale: 57M params and an 864-layer bug — mukund">
+<meta name="twitter:description" content="Building and Dissecting a Tiny GPT">
+<meta name="twitter:image" content="https://varpsilon.github.io/assets/og.png">
+<meta property="article:published_time" content="2026-08-03">
+<meta property="article:author" content="mukund">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="alternate" type="application/rss+xml" title="mukund — writing" href="../feed.xml">
+<link rel="preload" href="../assets/fonts/anthropic-serif-text-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/anthropic-serif-display-semibold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/anthropic-serif-text-regular-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css?v=bb2f9b7632">
+<script>document.documentElement.dataset.js="";</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"tiny tale: 57M params and an 864-layer bug","description":"Building and Dissecting a Tiny GPT","datePublished":"2026-08-03","dateModified":"2026-08-03","inLanguage":"en","url":"https://varpsilon.github.io/essay/tiny-tale.html","mainEntityOfPage":{"@type":"WebPage","@id":"https://varpsilon.github.io/essay/tiny-tale.html"},"image":"https://varpsilon.github.io/assets/og.png","author":{"@id":"https://varpsilon.github.io/#person","@type":"Person","name":"mukund","url":"https://varpsilon.github.io/"},"publisher":{"@id":"https://varpsilon.github.io/#person","@type":"Person","name":"mukund","url":"https://varpsilon.github.io/"},"isPartOf":{"@id":"https://varpsilon.github.io/#website"}}</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<div class="shell" id="top">
+  <header class="site-header">
+    <div class="header-bar">
+      <a class="site-name" href="../index.html">mukund</a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="../work.html">Work</a>
+        <a href="../index.html#writing" aria-current="true">Writing</a>
+        <a href="mailto:varpsilon@gmail.com">Email</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="article-layout">
+
+      <nav class="toc" aria-label="Contents">
+        <p class="toc-title">Contents</p>
+        <ol>
+          <li><a href="#dataset"><span class="num">1.</span><span class="toc-label">the dataset</span></a></li>
+          <li><a href="#tokenizer"><span class="num">2.</span><span class="toc-label">the tokenizer</span></a></li>
+          <li><a href="#parameters"><span class="num">3.</span><span class="toc-label">the 57M parameters</span></a></li>
+          <li><a href="#one-block"><span class="num">4.</span><span class="toc-label">one MagicBlock</span></a></li>
+          <li><a href="#training"><span class="num">5.</span><span class="toc-label">training</span></a></li>
+          <li><a href="#generation"><span class="num">6.</span><span class="toc-label">generation</span></a></li>
+          <li><a href="#864-layer-bug"><span class="num">7.</span><span class="toc-label">the 864-layer bug</span></a></li>
+          <li><a href="#what-id-change"><span class="num">8.</span><span class="toc-label">what i’d change</span></a></li>
+        </ol>
+      </nav>
+
+      <div class="container">
+        <article aria-labelledby="essay-title">
+          <h1 id="essay-title" class="article-title">tiny tale: 57M params and an 864-layer bug</h1>
+          <p class="article-subtitle">Building and Dissecting a Tiny GPT</p>
+          <p class="article-meta">
+            <time datetime="2026-08-03">3 August 2026</time><span class="dot">&middot;</span><span>14 min read</span>
+          </p>
+
+          <div class="prose">
+            <p class="lede">
+              57,000,000 parameters. 93 possible tokens. 1,187,699 characters of training data. that’s TinyTale: a GPT-style transformer trained from scratch on four public-domain fairy-tale books — Grimm, Andersen, Aesop, English Fairy Tales — one character at a time. no pretrained weights, no tokenizer library, no trainer abstraction. just PyTorch and about 300 lines of actual logic.
+            </p>
+
+            <div id="intro">
+            <p>
+              most tiny-LM posts stop at “it’s a mini GPT”. this one doesn’t. i read the repo like a
+              paper: every matrix, every count, every place where the math leaks. here’s the whole thing.
+            </p>
+            <figure class="code-block"><pre><code class="language-text">prepare_data.py  -&gt; strip Gutenberg junk, concat four books
+split_data.py    -&gt; 90/10 character split
+tokenizer/       -&gt; 93-token character vocabulary
+model/           -&gt; TaleWizard + MagicBlock
+train.py         -&gt; 50k steps of AdamW
+generate.py      -&gt; temperature + top-k sampling</code></pre></figure></div>
+
+            <h2 id="dataset">the dataset</h2>
+            <p>
+              <code>prepare_data.py</code> strips the BOM, normalizes CRLF, finds the Project Gutenberg
+              <code>START OF THE EBOOK</code> / <code>END OF THE EBOOK</code> markers with regex,
+              collapses 3+ newlines into 2, and prepends the book title between books.
+            </p>
+            <p>the cleaned counts:</p>
+            <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th scope="col">book</th><th scope="col" class="num">cleaned chars</th><th scope="col" class="num">words</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Grimm’s Fairy Tales</td><td class="num">482,239</td><td class="num">90,721</td></tr>
+                <tr><td>Andersen’s Fairy Tales</td><td class="num">299,233</td><td class="num">55,414</td></tr>
+                <tr><td>Aesop’s Fables</td><td class="num">214,615</td><td class="num">41,423</td></tr>
+                <tr><td>English Fairy Tales</td><td class="num">323,485</td><td class="num">60,906</td></tr>
+                <tr><td>combined</td><td class="num">1,319,666</td><td class="num">248,475</td></tr>
+              </tbody>
+            </table>
+            </div>
+            <p>
+              it doesn’t strip tables of contents or illustration captions, so the model also learns
+              title-page formatting and <code>[Illustration: ...]</code> noise. fine, that’s part of the
+              charm.
+            </p>
+            <p>then <code>split_data.py</code> does this:</p>
+            <figure class="code-block"><pre><code class="language-python">split_index = int(len(text) * 0.90)
+train_text = text[:split_index]
+val_text = text[split_index:]</code></pre></figure>
+            <p>
+              no shuffle. no per-book split. books are concatenated in the order grimm -&gt; andersen -&gt;
+              aesop -&gt; english, so the validation set is only the last 131,967 characters: the final
+              ~41% of English Fairy Tales.
+            </p>
+            <p>
+              and because it’s a raw character split, the boundary cuts straight through a word and a story:
+            </p>
+            <figure class="code-block"><pre><code class="language-text">train ends: ...Once upon a time there was an old man, and an old woma
+val starts: n, and a little\nboy. One morning the old woman made a Johnny-cake...</code></pre></figure>
+            <p>
+              yes, “woman” is split between <code>woma</code> and <code>n</code>, and the story
+              “Johnny-Cake” starts in train and finishes in val. so the val number is really “how well
+              do you continue this one book, from a story you already started”, not “how well do you
+              write fairy tales in general”. important if you’re staring at a val loss.
+            </p>
+
+            <h2 id="tokenizer">the tokenizer</h2>
+            <p>the tokenizer is character-level and built from the training split only:</p>
+            <figure class="code-block"><pre><code class="language-python">self.chars = ["&lt;unk&gt;"] + sorted(set(train_text))</code></pre></figure>
+            <p>
+              93 tokens = <code>&lt;unk&gt;</code> id 0 + 92 unique characters, sorted by Unicode code
+              point, not frequency. uppercase and lowercase are separate tokens. newline and space are
+              tokens. curly quotes “ ” ‘ ’ and a few accented letters (Æ ä æ è ü) are tokens. no merges,
+              no BPE, no byte fallback.
+            </p>
+            <p>
+              on training text, encode/decode round-trips exactly. on val, seven characters were never
+              seen in training:
+            </p>
+            <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th scope="col">char</th><th scope="col" class="num">count in val</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>ö</code></td><td class="num">15</td></tr>
+                <tr><td><code>é</code></td><td class="num">6</td></tr>
+                <tr><td><code>&amp;</code></td><td class="num">4</td></tr>
+                <tr><td><code>à</code></td><td class="num">2</td></tr>
+                <tr><td><code>â</code></td><td class="num">2</td></tr>
+                <tr><td><code>ñ</code></td><td class="num">1</td></tr>
+                <tr><td><code>ô</code></td><td class="num">1</td></tr>
+              </tbody>
+            </table>
+            </div>
+            <p>31 OOV characters total, all mapped to id 0. two subtle consequences:</p>
+            <ol>
+              <li>
+                id 0 <code>&lt;unk&gt;</code> never appears in the training targets — every training
+                char is in the vocab by construction. so the model is never taught to put probability
+                on token 0. the val loss includes 31 targets it had basically no way to learn.
+              </li>
+              <li>
+                <code>decode</code> concatenates <code>chars[i]</code>, and <code>chars[0]</code> is
+                the literal string <code>&lt;unk&gt;</code>. so if an unknown char is decoded, or if
+                the model ever samples id 0, you get the five-character word
+                <code>&lt;unk&gt;</code> in your story, not a placeholder glyph.
+              </li>
+            </ol>
+            <p>to put the loss scale in perspective:</p>
+            <ul>
+              <li>
+                uniform over 93 tokens: log₂(93) = 6.54 bits/char, cross-entropy ln 93 = 4.533 nats.
+              </li>
+              <li>unigram entropy of the training text: 4.51 bits/char (3.13 nats).</li>
+              <li>empirical bigram conditional entropy on train: 3.47 bits/char (2.41 nats).</li>
+            </ul>
+            <p>
+              the training loop prints loss in nats, so below 4.53 = learned something, below 3.13 =
+              learned beyond character frequency. good sanity math. (the bigram number is train-side
+              and optimistic; don’t treat it as a val floor.)
+            </p>
+
+            <h2 id="parameters">the 57M parameters</h2>
+            <p>
+              let’s count. <code>TaleWizard</code> is: token embedding, learned positional embedding,
+              72 <code>MagicBlock</code>s, final LayerNorm, linear head.
+            </p>
+            <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th scope="col">module</th><th scope="col">shape</th><th scope="col" class="num">params</th><th scope="col" class="num">% of model</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>word_pot</code> token embedding</td><td>93 × 256</td><td class="num">23,808</td><td class="num">0.042%</td></tr>
+                <tr><td><code>spot_pot</code> position embedding</td><td>256 × 256</td><td class="num">65,536</td><td class="num">0.115%</td></tr>
+                <tr><td>blocks (72 × <code>MagicBlock</code>)</td><td>—</td><td class="num">56,862,720</td><td class="num">99.801%</td></tr>
+                <tr><td><code>final_soup</code> LayerNorm</td><td>2 × 256</td><td class="num">512</td><td class="num">0.001%</td></tr>
+                <tr><td><code>head</code> output projection</td><td>256 × 93 + 93</td><td class="num">23,901</td><td class="num">0.042%</td></tr>
+                <tr><td>total</td><td></td><td class="num">56,976,477</td><td class="num">100%</td></tr>
+              </tbody>
+            </table>
+            </div>
+            <p>
+              99.8% of the model is inside the blocks. the embedding and unembedding are rounding
+              errors. no weight tying either — <code>word_pot</code> and <code>head</code> are separate
+              matrices, so tying them would save only 23,808 parameters (~0.04%). at this size it’s a
+              rounding error, not a design decision.
+            </p>
+            <p>one <code>MagicBlock</code> is 789,760 parameters:</p>
+            <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th scope="col">piece</th><th scope="col" class="num">params</th><th scope="col" class="num">share of block</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>ln1</code></td><td class="num">512</td><td class="num">0.065%</td></tr>
+                <tr><td>attention</td><td class="num">263,168</td><td class="num">33.32%</td></tr>
+                <tr><td><code>ln2</code></td><td class="num">512</td><td class="num">0.065%</td></tr>
+                <tr><td>MLP</td><td class="num">525,568</td><td class="num">66.55%</td></tr>
+                <tr><td>total</td><td class="num">789,760</td><td class="num">100%</td></tr>
+              </tbody>
+            </table>
+            </div>
+            <p>
+              attention is <code>in_proj</code> (768 × 256 + 768 bias = 196,608 + 768) plus
+              <code>out_proj</code> (256 × 256 + 256 bias = 65,536 + 256) = 263,168. the MLP is
+              256 -&gt; 1024 -&gt; 256: (262,144 + 1,024) + (262,144 + 256) = 525,568.
+            </p>
+            <p>
+              so standard transformer accounting: 2/3 MLP, 1/3 attention, almost nothing in the
+              LayerNorms.
+            </p>
+
+            <div id="geometry">
+            <p>
+              config: <code>N_EMBD=256</code>, <code>N_HEAD=8</code>, <code>N_LAYER=72</code>, head dim
+              = 256/8 = 32.
+            </p>
+            <p>
+              depth/width here is 72 layers over a 256-dimensional residual stream. width/depth = 3.56.
+              GPT-2 small is 768/12 = 64. GPT-3 is 12288/96 = 128. TinyTale has more layers than GPT-2
+              XL (48 layers) while being 1/6.25 of its width (1600). roughly: take GPT-2 small’s width
+              (768), divide by 3 -&gt; 256, then stack 6× more layers -&gt; 72. same-ish layer recipe,
+              totally different shape.
+            </p>
+            <p>
+              git history has the whole growth story: <code>N_LAYER</code> went 4 × 128 dims -&gt;
+              6 × 256 dims -&gt; 72 × 256 dims, the last change literally titled “fix: update N_LAYER to
+              72 to match trained model”. this blog reads the 72-layer config.
+            </p></div>
+
+            <h2 id="one-block">one MagicBlock</h2>
+            <p>
+              pre-LN transformer block: each sublayer goes through a standard affine LayerNorm with
+              ε = 10⁻⁵, then a residual add:
+            </p>
+            <figure class="code-block"><pre><code class="language-python">x = x + self.attn(self.ln1(x))
+x = x + self.mlp(self.ln2(x))</code></pre></figure>
+            <p>
+              no custom init, no 1/√(2L) residual scaling, no final output scaling. PyTorch default
+              init + pre-LN keeps the 72-block stack trainable.
+            </p>
+            <p>
+              <strong>attention.</strong> d = 256, nₕ = 8, dₕ = 32, T ≤ 256. PyTorch <code>MultiheadAttention</code> packs the
+              projections into a 768 × 256 <code>in_proj_weight</code> (plus 768 bias) and a
+              256 × 256 <code>out_proj</code>.
+            </p>
+            <figure class="code-block"><pre><code class="language-text">Q_i = h W_i^Q,  K_i = h W_i^K,  V_i = h W_i^V
+head_i = softmax(Q_i K_iᵀ / √dₕ) V_i</code></pre></figure>
+            <p>
+              then the 8 heads are concatenated and projected by W_O. the mask is built fresh inside
+              every block on every forward pass:
+            </p>
+            <figure class="code-block"><pre><code class="language-python">mask = torch.triu(torch.ones(t, t, dtype=torch.bool, device=x.device), diagonal=1)
+attn_out, _ = self.attn(h, h, h, attn_mask=mask, need_weights=False)</code></pre></figure>
+            <p>
+              bool True = blocked, so position j can only attend to k ≤ j. that’s 72 allocations of a
+              256×256 bool mask per forward — tiny in memory, but it’s the same mask 72 times.
+              <code>is_causal=True</code> would be the cleaner call. <code>dropout=0.1</code> applies
+              dropout to the attention weights during training.
+            </p>
+            <p>the MLP is the standard 4× fan with GELU:</p>
+            <figure class="code-block"><pre><code class="language-text">MLP(x) = W₂ · GELU(W₁ x + b₁) + b₂</code></pre></figure>
+            <p>with W₁ ∈ ℝ^(1024 × 256), W₂ ∈ ℝ^(256 × 1024).</p>
+            <p>
+              here’s something nice about T = d = 256: T²d = Td² = 16.78M MACs. in normal LLMs T ≪ d
+              and the quadratic term is negligible. here it isn’t. per block per 256-char sequence:
+            </p>
+            <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th scope="col">operation</th><th scope="col" class="num">MACs</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>QKV + output projections</td><td class="num">4Td² = 67.1M</td></tr>
+                <tr><td>QKᵀ + AV</td><td class="num">2T²d = 33.6M</td></tr>
+                <tr><td>MLP</td><td class="num">8Td² = 134.2M</td></tr>
+                <tr><td>total</td><td class="num">234.9M</td></tr>
+              </tbody>
+            </table>
+            </div>
+            <p>
+              × 72 blocks = 16.9B MACs ≈ 33.8 GFLOPs per 256-character forward pass. attention’s
+              quadratic core is about 1/3 of the attention matmuls, not a rounding error.
+            </p>
+            <p>
+              <strong>positions.</strong> <code>spot_pot</code> is a learned absolute embedding table of size 256 × 256. every
+              forward call does <code>spots = torch.arange(t)</code>, so positions always start at 0.
+            </p>
+            <p>
+              training windows are random 256-char crops from the corpus, so position 0 means “first
+              slot of an arbitrary crop”, not “start of a story”. there is no BOS/EOS or document
+              separator, and a window can cross a book boundary. no RoPE, no ALiBi, no relative bias,
+              no extrapolation: feed T &gt; 256 and <code>spot_pot</code> indexes out of range.
+            </p>
+            <p>during generation, the model does:</p>
+            <figure class="code-block"><pre><code class="language-python">short = idx[:, -self.block_size:]</code></pre></figure>
+            <p>
+              so once the story passes 256 characters, the last 256 tokens are re-indexed 0..255 every
+              step. a token’s positional vector changes depending on where the window boundary falls.
+              that’s the learned-absolute-position sliding-window special.
+            </p>
+
+            <h2 id="training">training</h2>
+            <p>
+              for a batch of B = 32 windows of length T = 256, sampled at uniform random starts:
+              <code>get_batch</code> takes <code>x = data[i:i+256]</code>,
+              <code>y = data[i+1:i+257]</code>, flattens to 32 × 256 = 8192 next-character
+              predictions per step, and does cross-entropy over the 93 logits. every token predicts
+              the next token at every position, in parallel, masked causally.
+            </p>
+            <p>
+              optimizer: <code>torch.optim.AdamW(model.parameters(), lr=3e-4)</code> — so PyTorch
+              defaults: β₁=0.9, β₂=0.999, ε=10⁻⁸, weight decay 0.01 (decoupled), applied to one param
+              group including LayerNorm, bias, embeddings. no warmup, no cosine/linear decay, constant
+              3×10⁻⁴. no gradient clipping. no mixed precision — everything runs in fp32.
+            </p>
+            <p>50,000 steps means:</p>
+            <ul>
+              <li>tokens seen: 32 × 256 × 50,000 = 409,600,000</li>
+              <li>train set: 1,187,699 chars -&gt; 344.87 epochs</li>
+              <li>
+                nominal compute: 6ND ≈ 6 × 56.98M × 409.6M ≈ 1.4 × 10¹⁷ FLOPs (~140 PFLOPs), ignoring
+                the extra quadratic attention term and evals
+              </li>
+              <li>
+                fp32 weights: 218 MiB. weights + grads + Adam m + Adam v: ~870 MiB before activations
+              </li>
+            </ul>
+            <p>now the part that makes this anti-Chinchilla:</p>
+            <ul>
+              <li>
+                56,976,477 parameters / 1,187,699 unique train characters = 47.97 parameters per
+                character
+              </li>
+              <li>
+                unique data per parameter: ~0.021 tokens/param, vs ~20 tokens/param Chinchilla-ish
+                -&gt; about 960× below on unique data
+              </li>
+              <li>
+                cumulative tokens per param over 50k steps: 7.19, because the same 1.2M characters are
+                repeated 345×
+              </li>
+              <li>only regularization: dropout 0.1 and weight decay 0.01</li>
+            </ul>
+            <p>
+              the model has plenty of capacity to memorize 1.2M characters. if you train this exact
+              config, don’t be shocked when train loss dives below val and keeps going. the old README
+              said the point is the journey, not the final score — mathematically, that’s the correct
+              framing.
+            </p>
+            <p>
+              evaluation every 1000 steps runs <code>EVAL_ITERS=100</code> random batches on both
+              train and val with dropout off. that’s 100 × 8192 = 819,200 tokens per split per eval;
+              over 50 periodic + 1 final eval, 83.6M forward tokens — ~20% of the training token count
+              (forward-only, so ~7% of the FLOPs). hidden cost of printing two numbers.
+            </p>
+            <p>
+              checkpoints save model, optimizer, and step. they don’t save RNG state, so resuming
+              restores weights, Adam moments, and step, but not the exact sequence of random crops or
+              dropout masks. close enough for a fairy tale, not bit-exact. old raw
+              <code>state_dict</code> checkpoints load weights only and restart at step 0 with a fresh
+              optimizer. and if the architecture doesn’t match, <code>train.py</code> catches the
+              <code>RuntimeError</code>, prints a warning, and starts from scratch with current config.
+            </p>
+            <p>
+              also tiny: at step 0 the loop evaluates and saves before the first optimizer step. so the
+              first checkpoint is the untrained model. free baseline.
+            </p>
+
+            <h2 id="generation">generation</h2>
+            <figure class="code-block"><pre><code class="language-python">short = idx[:, -self.block_size:]
+logits = self(short)[:, -1, :] / temperature
+if top_k is not None:
+    k = min(top_k, logits.size(-1))
+    cut = torch.topk(logits, k).values[:, -1:]
+    logits = logits.masked_fill(logits &lt; cut, -float("inf"))
+probs = torch.softmax(logits, dim=-1)
+next_id = torch.multinomial(probs, num_samples=1)</code></pre></figure>
+            <p>
+              the math: take last-position logits z ∈ ℝ⁹³, scale by 1/τ, keep only the top k entries
+              (default k=40, τ=0.8 from <code>generate.py</code>), softmax over the surviving set:
+            </p>
+            <figure class="code-block"><pre><code class="language-text">p_i = exp(z_i / τ) / Σ_{j ∈ top-k} exp(z_j / τ)</code></pre></figure>
+            <p>
+              then sample x_{t+1} ~ p. τ &lt; 1 sharpens. top-40 throws away 53 of the 93 characters
+              every step. <code>generate.py</code> doesn’t pass <code>top_k</code>, so the model’s
+              default 40 is always used. masked entries get −∞, and because masking is
+              <code>&lt; cut</code> not <code>&lt;= cut</code>, tied logits at the cutoff would be kept
+              too.
+            </p>
+            <p>
+              no top-p, no repetition penalty, no beam search, no stop tokens, no KV cache.
+            </p>
+            <p>
+              that last one is expensive: every generated character runs a full forward pass over up
+              to 256 tokens through all 72 blocks. from above, that’s ~34 GFLOPs per new character at
+              full context. a 500-character story is roughly 17 TFLOPs of serial work. a KV cache would
+              only run the new token through the projections — roughly 250× fewer FLOPs per character
+              — but the loop here is simple and readable, which is the point.
+            </p>
+
+            <h2 id="864-layer-bug">the 864-layer bug</h2>
+            <p>this is the thing i didn’t expect to find.</p>
+            <p>
+              <code>generate.py</code> tries to infer the architecture from the checkpoint state dict:
+            </p>
+            <figure class="code-block"><pre><code class="language-python">embedding_dim = state["word_pot.weight"].shape[1]
+n_layer = len([key for key in state.keys() if key.startswith("blocks.")])</code></pre></figure>
+            <p>the embedding line works. the layer line doesn’t.</p>
+            <p>
+              <code>self.blocks</code> is an <code>nn.Sequential</code> of <code>MagicBlock</code>s.
+              each block contributes 12 state-dict keys:
+            </p>
+            <ul>
+              <li><code>ln1.weight</code>, <code>ln1.bias</code> (2)</li>
+              <li>
+                <code>attn.in_proj_weight</code>, <code>attn.in_proj_bias</code>,
+                <code>attn.out_proj.weight</code>, <code>attn.out_proj.bias</code> (4)
+              </li>
+              <li><code>ln2.weight</code>, <code>ln2.bias</code> (2)</li>
+              <li>
+                <code>mlp.0.weight</code>, <code>mlp.0.bias</code>, <code>mlp.2.weight</code>,
+                <code>mlp.2.bias</code> (4)
+              </li>
+            </ul>
+            <p>
+              so for 72 layers, <code>n_layer</code> becomes 72 × 12 = 864. <code>generate.py</code>
+              then constructs a GPT with 864 layers and calls <code>model.load_state_dict(state)</code>
+              — size mismatch, crash.
+            </p>
+            <p>the fix is to parse the layer indices, not count tensor keys:</p>
+            <figure class="code-block"><pre><code class="language-python">layer_ids = {
+    int(k.split(".")[1])
+    for k in state
+    if k.startswith("blocks.")
+}
+n_layer = max(layer_ids) + 1</code></pre></figure>
+            <p>or better: stop inferring architecture from tensor names entirely. save the config next to the weights:</p>
+            <figure class="code-block"><pre><code class="language-python">torch.save({
+    "model": model.state_dict(),
+    "optimizer": optimizer.state_dict(),
+    "step": step,
+    "config": {
+        "vocab_size": config.VOCAB_SIZE,
+        "block_size": config.BLOCK_SIZE,
+        "n_embd": config.N_EMBD,
+        "n_head": config.N_HEAD,
+        "n_layer": config.N_LAYER,
+        "dropout": config.DROPOUT,
+    },
+}, CHECKPOINT)</code></pre></figure>
+            <p>
+              then <code>generate.py</code> only needs <code>ckpt["config"]</code>, and it also knows
+              when <code>vocab_size</code>, <code>n_head</code>, or <code>block_size</code> changed —
+              right now those are still hardcoded from <code>config.py</code>, so only
+              <code>n_embd</code> is truly inferred.
+            </p>
+            <p>other small leaks found while reading:</p>
+            <ul>
+              <li>
+                causal mask rebuilt inside all 72 blocks every forward (hoist it / use
+                <code>is_causal=True</code>)
+              </li>
+              <li>
+                <code>&lt;unk&gt;</code> id 0 never trained, but present in val and decodes literally as
+                “&lt;unk&gt;”
+              </li>
+              <li>checkpoint missing RNG state, so “resume” isn’t bit-exact</li>
+              <li>
+                <code>requirements.txt</code> is empty, so the PyTorch version is whatever your
+                environment has
+              </li>
+              <li>
+                tokenizer vocab built on train only, so seven val characters become
+                <code>&lt;unk&gt;</code> — build on full processed text or use byte-level 256 vocab
+              </li>
+            </ul>
+
+            <h2 id="what-id-change">what i’d change</h2>
+            <p>not to sound like a reviewer, but:</p>
+            <ol>
+              <li>
+                <strong>fix the loader + save config in checkpoint.</strong> right now training works
+                and generation crashes for a fresh 72-layer checkpoint. that’s the whole ballgame.
+              </li>
+              <li>
+                <strong>split by story or book, not raw character index.</strong> hold out one whole
+                book (or shuffle stories then split) and strip front matter/TOC. “can it continue
+                English Fairy Tales from 59% in” is a valid task, just name it that.
+              </li>
+              <li>
+                <strong>match capacity to data, or get more data.</strong> 57M params on 1.2M chars =
+                48 params/char. drop to 4–8 layers like the old README suggests, or throw in more
+                public-domain text. the scaling-law math is not ambiguous here.
+              </li>
+              <li>
+                <strong>make training less default.</strong> AdamW with a small warmup + cosine decay,
+                gradient clipping, mixed precision on GPU, no weight decay on LayerNorm/bias (and
+                probably embeddings), maybe cache the mask.
+              </li>
+              <li>
+                <strong>make generation less brute-force.</strong> KV cache, expose top_k/top_p as CLI
+                args, maybe repetition penalty. the current sampler works, it just recomputes 256
+                tokens of context for every character.
+              </li>
+              <li>
+                <strong>make checkpoints honest.</strong> save RNG state and config. then “resume from
+                step” means resume from step.
+              </li>
+            </ol>
+
+            <div id="closing">
+            <p>
+              best part: the whole project fits in your head. 93 tokens, 1.2M characters, 72 identical
+              blocks, one loss, one sampling loop. you can literally compute where the 57M parameters
+              sit, estimate the FLOPs on the back of an envelope, and spot a layer-count bug by
+              counting state-dict keys.
+            </p>
+            <p>
+              it’s a small model with a big mismatch — 48 parameters per fairy-tale character, 345
+              epochs, one English book as validation — which makes it less of a benchmark and more of a
+              perfectly readable specimen. a tiny, very deep, very narrow story machine. and now you
+              know exactly what every matrix inside it is doing.
+            </p></div>
+          </div>
+
+
+          <footer class="article-end">
+            <span class="article-end-mark" aria-hidden="true">⁂</span>
+            <a class="article-back" href="../index.html#writing">&larr; back to writing</a>
+          </footer>
+
+        </article>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>&copy; <span data-year>2026</span> mukund</span>
+      <a class="top-link" href="#top">Back to top &uarr;</a>
+    </div>
+  </footer>
+</div>
+
+<script src="../assets/js/main.js?v=9fa49c5c34" defer></script>
+</body>
+</html>
