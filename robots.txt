@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://varpsilon.github.io/mukund.github.io/sitemap.xml
+Sitemap: https://varpsilon.github.io/sitemap.xml
